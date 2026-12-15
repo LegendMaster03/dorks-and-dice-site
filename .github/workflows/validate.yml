@@ -46,10 +46,14 @@ jobs:
       - name: Test servicing verification
         run: python3 .github/scripts/test_verify_dotnet_servicing.py
 
+      - name: Pull current SDK image
+        run: docker pull mcr.microsoft.com/dotnet/sdk:10.0
+
       - name: Verify current SDK image
-        run: |
-          docker pull mcr.microsoft.com/dotnet/sdk:10.0
-          python3 .github/scripts/verify-dotnet-servicing.py mcr.microsoft.com/dotnet/sdk:10.0 --sdk
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: mcr.microsoft.com/dotnet/sdk:10.0
+          sdk: 'true'
 
       - name: Run tests
         run: |
@@ -76,7 +80,9 @@ jobs:
         run: docker build --pull -t "dorks-and-dice-site:validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -f dorks-and-dice-site/Dockerfile dorks-and-dice-site
 
       - name: Verify current validation runtime
-        run: python3 .github/scripts/verify-dotnet-servicing.py "dorks-and-dice-site:validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: dorks-and-dice-site:validation-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Remove validation image
         if: always()
