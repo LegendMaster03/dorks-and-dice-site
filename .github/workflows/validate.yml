@@ -43,9 +43,14 @@ jobs:
             exit 1
           fi
 
+      - name: Verify current SDK image
+        run: |
+          docker pull mcr.microsoft.com/dotnet/sdk:10.0
+          python3 .github/scripts/verify-dotnet-servicing.py mcr.microsoft.com/dotnet/sdk:10.0 --sdk
+
       - name: Run tests
         run: |
-          docker run --rm --pull=always \
+          docker run --rm --pull=never \
             --user "$(id -u):$(id -g)" \
             --network dorks-and-dice-content-test \
             -e HOME=/tmp \
@@ -63,3 +68,13 @@ jobs:
         run: |
           docker rm -f dorks-and-dice-content-test-postgres 2>/dev/null || true
           docker network rm dorks-and-dice-content-test 2>/dev/null || true
+
+      - name: Build validation image
+        run: docker build --pull -t "dorks-and-dice-site:validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -f dorks-and-dice-site/Dockerfile dorks-and-dice-site
+
+      - name: Verify current validation runtime
+        run: python3 .github/scripts/verify-dotnet-servicing.py "dorks-and-dice-site:validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+      - name: Remove validation image
+        if: always()
+        run: docker image rm "dorks-and-dice-site:validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" 2>/dev/null || true
