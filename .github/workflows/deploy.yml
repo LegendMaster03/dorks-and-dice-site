@@ -42,9 +42,18 @@ jobs:
             exit 1
           fi
 
+      - name: Pull current SDK image
+        run: docker pull mcr.microsoft.com/dotnet/sdk:10.0
+
+      - name: Verify current SDK image
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: mcr.microsoft.com/dotnet/sdk:10.0
+          sdk: 'true'
+
       - name: Run tests
         run: |
-          docker run --rm \
+          docker run --rm --pull=never \
             --user "$(id -u):$(id -g)" \
             --network dorks-and-dice-content-test \
             -e HOME=/tmp \
@@ -64,7 +73,12 @@ jobs:
           docker network rm dorks-and-dice-content-test 2>/dev/null || true
 
       - name: Build image
-        run: docker build -t dorks-and-dice-site:latest -f dorks-and-dice-site/Dockerfile dorks-and-dice-site
+        run: docker build --pull -t dorks-and-dice-site:latest -f dorks-and-dice-site/Dockerfile dorks-and-dice-site
+
+      - name: Verify current production runtime
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: dorks-and-dice-site:latest
 
       - name: Verify local content database is not deployed
         run: |
@@ -103,6 +117,11 @@ jobs:
         run: |
           docker rm -f dorks-and-dice-site-smoketest 2>/dev/null || true
           docker network rm dorks-and-dice-smoketest 2>/dev/null || true
+
+      - name: Reverify current production runtime
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: dorks-and-dice-site:latest
 
       - name: Deploy
         run: |

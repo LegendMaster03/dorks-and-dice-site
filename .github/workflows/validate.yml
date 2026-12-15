@@ -43,9 +43,21 @@ jobs:
             exit 1
           fi
 
+      - name: Test servicing verification
+        run: python3 .github/scripts/test_verify_dotnet_servicing.py
+
+      - name: Pull current SDK image
+        run: docker pull mcr.microsoft.com/dotnet/sdk:10.0
+
+      - name: Verify current SDK image
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: mcr.microsoft.com/dotnet/sdk:10.0
+          sdk: 'true'
+
       - name: Run tests
         run: |
-          docker run --rm \
+          docker run --rm --pull=never \
             --user "$(id -u):$(id -g)" \
             --network dorks-and-dice-content-test \
             -e HOME=/tmp \
@@ -56,10 +68,22 @@ jobs:
             -v "$PWD:/src" \
             -w /src \
             mcr.microsoft.com/dotnet/sdk:10.0 \
-            dotnet test dorks-and-dice-site.slnx --configuration Release
+            sh -c 'dotnet test dorks-and-dice-site.slnx --configuration Release && dotnet list dorks-and-dice-site.slnx package --vulnerable --include-transitive --no-restore'
 
       - name: Cleanup disposable PostgreSQL
         if: always()
         run: |
           docker rm -f dorks-and-dice-content-test-postgres 2>/dev/null || true
           docker network rm dorks-and-dice-content-test 2>/dev/null || true
+
+      - name: Build validation image
+        run: docker build --pull -t "dorks-and-dice-site:validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -f dorks-and-dice-site/Dockerfile dorks-and-dice-site
+
+      - name: Verify current validation runtime
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: dorks-and-dice-site:validation-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Remove validation image
+        if: always()
+        run: docker image rm "dorks-and-dice-site:validation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" 2>/dev/null || true
