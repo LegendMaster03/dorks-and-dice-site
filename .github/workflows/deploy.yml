@@ -44,7 +44,7 @@ jobs:
 
       - name: Run tests
         run: |
-          docker run --rm \
+          docker run --rm --pull=always \
             --user "$(id -u):$(id -g)" \
             --network dorks-and-dice-content-test \
             -e HOME=/tmp \
@@ -64,7 +64,24 @@ jobs:
           docker network rm dorks-and-dice-content-test 2>/dev/null || true
 
       - name: Build image
-        run: docker build -t dorks-and-dice-site:latest -f dorks-and-dice-site/Dockerfile dorks-and-dice-site
+        run: docker build --pull -t dorks-and-dice-site:latest -f dorks-and-dice-site/Dockerfile dorks-and-dice-site
+
+      - name: Verify December security runtime baseline
+        run: |
+          runtimes="$(docker run --rm --entrypoint dotnet dorks-and-dice-site:latest --list-runtimes)"
+          printf '%s\n' "$runtimes"
+          for framework in Microsoft.AspNetCore.App Microsoft.NETCore.App; do
+            if ! printf '%s\n' "$runtimes" | awk -v framework="$framework" '
+              $1 == framework && $2 ~ /^10\.0\.[0-9]+$/ {
+                split($2, version, ".")
+                if (version[3] >= 16) found = 1
+              }
+              END { exit !found }
+            '; then
+              echo "Missing $framework 10.0.16 or newer .NET 10 servicing runtime" >&2
+              exit 1
+            fi
+          done
 
       - name: Verify local content database is not deployed
         run: |
