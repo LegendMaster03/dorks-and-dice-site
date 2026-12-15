@@ -42,10 +42,14 @@ jobs:
             exit 1
           fi
 
+      - name: Pull current SDK image
+        run: docker pull mcr.microsoft.com/dotnet/sdk:10.0
+
       - name: Verify current SDK image
-        run: |
-          docker pull mcr.microsoft.com/dotnet/sdk:10.0
-          python3 .github/scripts/verify-dotnet-servicing.py mcr.microsoft.com/dotnet/sdk:10.0 --sdk
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: mcr.microsoft.com/dotnet/sdk:10.0
+          sdk: 'true'
 
       - name: Run tests
         run: |
@@ -72,7 +76,9 @@ jobs:
         run: docker build --pull -t dorks-and-dice-site:latest -f dorks-and-dice-site/Dockerfile dorks-and-dice-site
 
       - name: Verify current production runtime
-        run: python3 .github/scripts/verify-dotnet-servicing.py dorks-and-dice-site:latest
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: dorks-and-dice-site:latest
 
       - name: Verify local content database is not deployed
         run: |
@@ -112,8 +118,12 @@ jobs:
           docker rm -f dorks-and-dice-site-smoketest 2>/dev/null || true
           docker network rm dorks-and-dice-smoketest 2>/dev/null || true
 
+      - name: Reverify current production runtime
+        uses: ./.github/actions/verify-dotnet
+        with:
+          image: dorks-and-dice-site:latest
+
       - name: Deploy
         run: |
-          python3 .github/scripts/verify-dotnet-servicing.py dorks-and-dice-site:latest
           cd /mnt/HDDs/www/dorks-and-dice-site
           docker compose up -d --force-recreate
